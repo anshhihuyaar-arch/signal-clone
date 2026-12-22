@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Private Chat</title>
+<style>
+body{font-family:system-ui;background:#0b141a;color:#e9edef;margin:0;display:flex;flex-direction:column;height:100vh}
+header{background:#202c33;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+#lock{position:fixed;inset:0;background:#0b141a;display:flex;flex-direction:column;gap:12px;justify-content:center;align-items:center;z-index:10}
+#msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{background:#005c4b;padding:10px 12px;border-radius:10px;max-width:80%;align-self:flex-end}
+.t{font-size:12px;opacity:.85;margin-top:4px}
+form{display:flex;gap:8px;padding:10px;background:#202c33}
+input,select,button{padding:10px;border-radius:8px;border:none;font-size:14px}
+input{flex:1;background:#2a3942;color:#fff}button{background:#00a884;color:#0b141a;font-weight:700}
+</style></head><body>
+<div id="lock"><h3>Chat Locked</h3><input id="pin" type="password" placeholder="Set/Enter PIN"/><button onclick="unlock()">Unlock</button></div>
+<header><strong>E2EE Chat</strong><button onclick="lockChat()">Lock</button></header>
+<div id="msgs"></div>
+<form onsubmit="sendMsg(event)">
+<select id="ttl"><option value="1">1s</option><option value="3">3s</option><option value="5" selected>5s</option><option value="10">10s</option></select>
+<input id="txt" placeholder="Message..." required/><button>Send</button>
+</form>
+<script>
+let saved=localStorage.getItem("pin");
+function unlock(){const p=pin.value.trim();if(!p)return;if(!saved){localStorage.setItem("pin",p);saved=p;}if(p===saved)lock.style.display="none";else alert("Wrong PIN");}
+function lockChat(){pin.value="";lock.style.display="flex";}
+const kp=crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+async function enc(t){const k=await kp,iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,new TextEncoder().encode(t));return{iv:[...iv],c:[...new Uint8Array(c)]};}
+async function dec(o){const k=await kp;const b=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(o.iv)},k,new Uint8Array(o.c));return new TextDecoder().decode(b);}
+async function sendMsg(e){e.preventDefault();let s=+ttl.value;const c=await enc(txt.value);txt.value="";const text=await dec(c);
+const el=document.createElement("div");el.className="msg";el.innerHTML=`<div>${text}</div><div class="t">Burns in <span>${s}</span>s</div>`;msgs.appendChild(el);
+const id=setInterval(()=>{s--;el.querySelector("span").textContent=s;if(s<=0){clearInterval(id);el.remove();}},1000);}
+</script></body></html>
